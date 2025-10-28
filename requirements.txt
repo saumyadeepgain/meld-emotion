@@ -1,0 +1,34 @@
+# ─── Core Deep Learning ──────────────────────────────────────────────────────
+torch==2.3.1
+torchvision==0.18.1
+torchaudio==2.3.1
+
+# ─── Transformers (text + audio encoders) ────────────────────────────────────
+transformers==4.41.2
+tokenizers==0.19.1
+
+# ─── Audio Processing ────────────────────────────────────────────────────────
+librosa==0.10.2
+soundfile==0.12.1
+
+# ─── Video / Image Processing ────────────────────────────────────────────────
+opencv-python==4.10.0.84
+Pillow==10.3.0
+mediapipe==0.10.14
+
+# ─── Data & ML ───────────────────────────────────────────────────────────────
+pandas==2.2.2
+numpy==1.26.4
+scikit-learn==1.5.0
+
+# ─── Visualization ───────────────────────────────────────────────────────────
+matplotlib==3.9.0
+seaborn==0.13.2
+tqdm==4.66.4
+
+# ─── Dataset download ────────────────────────────────────────────────────────
+requests==2.32.3
+huggingface-hub==0.23.3
+
+# ─── Utilities ───────────────────────────────────────────────────────────────
+accelerate==0.30.1

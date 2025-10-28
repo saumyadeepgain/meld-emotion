@@ -1,0 +1,40 @@
+﻿# Raw dataset files
+data/MELD.Raw/
+data/*.tar.gz
+data/*.gz
+!data/.gitkeep
+
+# Pre-extracted features
+data/features/*.pt
+data/features/*.pkl
+!data/features/.gitkeep
+
+# Model checkpoints
+checkpoints/*.pt
+checkpoints/*.pth
+!checkpoints/.gitkeep
+
+# Training artifacts
+outputs/training_history.json
+!outputs/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.Python
+
+# Virtual envs
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/

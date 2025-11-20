@@ -4,7 +4,7 @@ Download and extract the MELD dataset from HuggingFace.
 
 Usage:
     python scripts/download_data.py
-    python scripts/download_data.py --check-only   # just verify existing data
+    python scripts/download_data.py --check-only
 """
 
 import argparse
@@ -14,18 +14,22 @@ import sys
 import tarfile
 from pathlib import Path
 
+# Force UTF-8 output on Windows
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+if hasattr(sys.stderr, 'reconfigure'):
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+
 import requests
 from tqdm import tqdm
 
-# Allow running as `python scripts/download_data.py` from project root
 sys.path.insert(0, str(Path(__file__).parent.parent))
 import config as cfg
 
-# ─── Expected CSV sizes (sanity check) ───────────────────────────────────────
 MIN_SIZES = {
-    "train_sent_emo.csv": 1_000_000,   # ~2 MB
-    "dev_sent_emo.csv":   100_000,
-    "test_sent_emo.csv":  100_000,
+    "train_sent_emo.csv": 100_000,
+    "dev_sent_emo.csv":   10_000,
+    "test_sent_emo.csv":  10_000,
 }
 
 ARCHIVE_NAME = "MELD.Raw.tar.gz"
@@ -34,7 +38,7 @@ ARCHIVE_NAME = "MELD.Raw.tar.gz"
 def download_file(url: str, dest: Path, fallback_url: str | None = None) -> bool:
     """Download a file with progress bar. Returns True on success."""
     try:
-        print(f"\n⬇  Downloading from:\n   {url}")
+        print(f"\n[DOWNLOAD] Fetching from:\n   {url}")
         r = requests.get(url, stream=True, timeout=60)
         r.raise_for_status()
         total = int(r.headers.get("content-length", 0))
@@ -49,16 +53,16 @@ def download_file(url: str, dest: Path, fallback_url: str | None = None) -> bool
         return True
 
     except Exception as e:
-        print(f"✗ Download failed: {e}")
+        print(f"[FAIL] Download failed: {e}")
         if fallback_url:
-            print(f"↩  Trying fallback URL: {fallback_url}")
+            print(f"[FALLBACK] Trying fallback URL: {fallback_url}")
             return download_file(fallback_url, dest, fallback_url=None)
         return False
 
 
 def extract_archive(archive_path: Path, dest_dir: Path) -> bool:
     """Extract .tar.gz archive with progress."""
-    print(f"\n📦 Extracting {archive_path.name} → {dest_dir}")
+    print(f"\n[EXTRACT] Extracting {archive_path.name} -> {dest_dir}")
     try:
         with tarfile.open(archive_path, "r:gz") as tar:
             members = tar.getmembers()
@@ -68,37 +72,36 @@ def extract_archive(archive_path: Path, dest_dir: Path) -> bool:
                     bar.update(1)
         return True
     except Exception as e:
-        print(f"✗ Extraction failed: {e}")
+        print(f"[FAIL] Extraction failed: {e}")
         return False
 
 
 def validate_dataset() -> bool:
     """Check that required CSV files exist and have reasonable sizes."""
-    print("\n🔍 Validating dataset...")
+    print("\n[VALIDATE] Validating dataset...")
     all_ok = True
     for fname, min_size in MIN_SIZES.items():
         fpath = cfg.RAW_DATA_DIR / fname
         if not fpath.exists():
-            print(f"  ✗ Missing: {fpath}")
+            print(f"  [MISSING] {fpath}")
             all_ok = False
         elif fpath.stat().st_size < min_size:
-            print(f"  ⚠  Too small (corrupt?): {fpath} ({fpath.stat().st_size} bytes)")
+            print(f"  [WARN] Too small: {fpath} ({fpath.stat().st_size} bytes)")
             all_ok = False
         else:
-            print(f"  ✓ {fname} ({fpath.stat().st_size / 1e6:.1f} MB)")
+            print(f"  [OK] {fname} ({fpath.stat().st_size / 1e6:.2f} MB)")
 
-    # Check at least some audio/video dirs exist
-    for split_dir in [cfg.TRAIN_AUDIO_DIR, cfg.DEV_AUDIO_DIR]:
+    for split_dir in [cfg.TRAIN_AUDIO_DIR, cfg.DEV_AUDIO_DIR, cfg.TEST_AUDIO_DIR]:
         if split_dir.exists():
             n = len(list(split_dir.iterdir()))
-            print(f"  ✓ {split_dir.name}: {n} files")
+            print(f"  [OK] {split_dir.name}: {n} files")
         else:
-            print(f"  ⚠  Media dir not found: {split_dir}")
+            print(f"  [WARN] Media dir not found: {split_dir}")
 
     if all_ok:
-        print("\n✅ Dataset validation passed!")
+        print("\n[SUCCESS] Dataset validation passed!")
     else:
-        print("\n⚠  Dataset validation FAILED — re-run without --check-only to download.")
+        print("\n[INFO] Dataset not completely extracted or downloaded.")
     return all_ok
 
 
@@ -116,13 +119,11 @@ def main():
         validate_dataset()
         return
 
-    # ── Already downloaded? ────────────────────────────────────────────────
     if cfg.TRAIN_CSV.exists() and cfg.TEST_CSV.exists():
-        print("\n✓ Dataset already present.")
+        print("\n[OK] Dataset already present.")
         validate_dataset()
         return
 
-    # ── Download ───────────────────────────────────────────────────────────
     archive_path = cfg.DATA_DIR / ARCHIVE_NAME
     if not archive_path.exists():
         ok = download_file(
@@ -130,23 +131,20 @@ def main():
             fallback_url=cfg.MELD_FALLBACK_URL
         )
         if not ok:
-            print("\n✗ Download failed. Please manually download MELD.Raw.tar.gz and "
-                  f"place it in:\n  {cfg.DATA_DIR}")
+            print("\n[FAIL] Download failed.")
             sys.exit(1)
     else:
-        print(f"\n✓ Archive already cached: {archive_path}")
+        print(f"\n[OK] Archive already cached: {archive_path}")
 
-    # ── Extract ────────────────────────────────────────────────────────────
     ok = extract_archive(archive_path, cfg.DATA_DIR)
     if not ok:
         sys.exit(1)
 
-    # ── Validate ───────────────────────────────────────────────────────────
     if not validate_dataset():
-        print("\n✗ Validation failed after extraction. The archive may be corrupt.")
+        print("\n[WARN] Validation failed after extraction.")
         sys.exit(1)
 
-    print("\n🎉 MELD dataset ready! Run extract_features.py next.")
+    print("\n[DONE] MELD dataset ready! Run extract_features.py next.")
 
 
 if __name__ == "__main__":

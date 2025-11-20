@@ -3,23 +3,29 @@ scripts/extract_features.py
 Pre-extract text, audio, and video features from MELD and cache to disk.
 
 This script runs ONCE before training and saves:
-    data/features/{split}_{modality}.pt  — [N, unified_dim] feature tensors
-    data/features/{split}_labels.pt      — [N] label tensors
-    data/features/{split}_metadata.pkl   — list of dicts with utterance info
+    data/features/{split}_{modality}.pt  - [N, unified_dim] feature tensors
+    data/features/{split}_labels.pt      - [N] label tensors
+    data/features/{split}_metadata.pkl   - list of dicts with utterance info
 
 Usage:
     python scripts/extract_features.py
     python scripts/extract_features.py --splits train dev test
-    python scripts/extract_features.py --modalities text audio  # skip video
-    python scripts/extract_features.py --dry-run               # shape check only
+    python scripts/extract_features.py --dry-run
 """
 
 import argparse
+import io
 import os
 import pickle
 import sys
 import warnings
 from pathlib import Path
+
+# Force UTF-8 output on Windows
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+if hasattr(sys.stderr, 'reconfigure'):
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
 import cv2
 import librosa
@@ -40,7 +46,6 @@ import config as cfg
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(f"Extraction device: {DEVICE}")
 
-# ─── Frame sampling ───────────────────────────────────────────────────────────
 VIDEO_TRANSFORM = T.Compose([
     T.ToPILImage(),
     T.Resize((224, 224)),
@@ -50,10 +55,6 @@ VIDEO_TRANSFORM = T.Compose([
 
 
 def sample_frames(video_path: Path, n_frames: int = cfg.VIDEO_FRAMES) -> torch.Tensor | None:
-    """
-    Sample n_frames uniformly from a video file.
-    Returns [n_frames, C, H, W] or None if video can't be read.
-    """
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
         return None
@@ -77,16 +78,10 @@ def sample_frames(video_path: Path, n_frames: int = cfg.VIDEO_FRAMES) -> torch.T
     cap.release()
     if not frames:
         return None
-    return torch.stack(frames)  # [N, C, H, W]
+    return torch.stack(frames)
 
-
-# ─── Audio loading ────────────────────────────────────────────────────────────
 
 def load_audio(audio_path: Path, max_len: int = cfg.AUDIO_MAX_LEN) -> torch.Tensor | None:
-    """
-    Load audio file and return raw waveform tensor [max_len].
-    Resamples to 16kHz if needed. Pads/truncates to max_len.
-    """
     try:
         wav, sr = librosa.load(str(audio_path), sr=16000, mono=True)
         if len(wav) > max_len:
@@ -98,23 +93,17 @@ def load_audio(audio_path: Path, max_len: int = cfg.AUDIO_MAX_LEN) -> torch.Tens
         return None
 
 
-# ─── CSV column names ─────────────────────────────────────────────────────────
-# MELD CSVs: Sr No., Utterance, Speaker, Emotion, Sentiment, Dialogue_ID, Utterance_ID, ...
-
 def load_split_df(split: str) -> pd.DataFrame:
     csv_map = {"train": cfg.TRAIN_CSV, "dev": cfg.DEV_CSV, "test": cfg.TEST_CSV}
     df = pd.read_csv(csv_map[split])
-    # Normalize emotion labels to lowercase
     df["Emotion"] = df["Emotion"].str.lower().str.strip()
     df["label_id"] = df["Emotion"].map(cfg.EMOTION2ID)
-    # Drop rows with unknown emotions
     df = df.dropna(subset=["label_id"])
     df["label_id"] = df["label_id"].astype(int)
     return df.reset_index(drop=True)
 
 
 def get_media_paths(split: str, row: pd.Series):
-    """Get audio and video file paths for a given utterance."""
     did = int(row["Dialogue_ID"])
     uid = int(row["Utterance_ID"])
     fname = f"dia{did}_utt{uid}"
@@ -124,21 +113,15 @@ def get_media_paths(split: str, row: pd.Series):
 
     audio_path = audio_dir / f"{fname}.wav"
     video_path = video_dir / f"{fname}.mp4"
-
     return audio_path, video_path
 
 
-# ─── Text extraction ──────────────────────────────────────────────────────────
-
 def extract_text_features(df: pd.DataFrame, split: str) -> torch.Tensor:
-    """Extract RoBERTa CLS features for all utterances in df."""
-    print(f"\n📝 Extracting text features for [{split}]...")
-
+    print(f"\n[TEXT] Extracting text features for [{split}]...")
     tokenizer = RobertaTokenizerFast.from_pretrained(cfg.TEXT_MODEL_NAME)
     model = RobertaModel.from_pretrained(cfg.TEXT_MODEL_NAME).to(DEVICE)
     model.eval()
 
-    # Project to unified dim
     projector = torch.nn.Sequential(
         torch.nn.LayerNorm(768),
         torch.nn.Linear(768, cfg.UNIFIED_DIM),
@@ -158,19 +141,15 @@ def extract_text_features(df: pd.DataFrame, split: str) -> torch.Tensor:
                 max_length=cfg.TEXT_MAX_LEN, return_tensors="pt"
             ).to(DEVICE)
             out = model(**enc)
-            cls = out.last_hidden_state[:, 0, :]  # [B, 768]
-            feat = projector(cls)                  # [B, unified_dim]
+            cls = out.last_hidden_state[:, 0, :]
+            feat = projector(cls)
             all_feats.append(feat.cpu())
 
-    return torch.cat(all_feats, dim=0)  # [N, unified_dim]
+    return torch.cat(all_feats, dim=0)
 
-
-# ─── Audio extraction ─────────────────────────────────────────────────────────
 
 def extract_audio_features(df: pd.DataFrame, split: str) -> torch.Tensor:
-    """Extract Wav2Vec2 features for all utterances."""
-    print(f"\n🔊 Extracting audio features for [{split}]...")
-
+    print(f"\n[AUDIO] Extracting audio features for [{split}]...")
     processor = Wav2Vec2Processor.from_pretrained(cfg.AUDIO_MODEL_NAME)
     model = Wav2Vec2Model.from_pretrained(cfg.AUDIO_MODEL_NAME).to(DEVICE)
     model.eval()
@@ -182,7 +161,6 @@ def extract_audio_features(df: pd.DataFrame, split: str) -> torch.Tensor:
         torch.nn.LayerNorm(cfg.UNIFIED_DIM),
     ).to(DEVICE)
 
-    all_feats = []
     missing = 0
     batch_wavs = []
     batch_indices = []
@@ -197,8 +175,8 @@ def extract_audio_features(df: pd.DataFrame, split: str) -> torch.Tensor:
         ).to(DEVICE)
         with torch.no_grad():
             out = model(**enc)
-            hidden = out.last_hidden_state.mean(dim=1)  # [B, 768]
-            feat = projector(hidden)                     # [B, unified_dim]
+            hidden = out.last_hidden_state.mean(dim=1)
+            feat = projector(hidden)
         return feat.cpu()
 
     results = [None] * len(df)
@@ -225,17 +203,13 @@ def extract_audio_features(df: pd.DataFrame, split: str) -> torch.Tensor:
             results[idx] = feats[j]
 
     if missing > 0:
-        print(f"  ⚠  {missing} audio files missing (zero-padded)")
+        print(f"  [WARN] {missing} audio files missing (zero-padded)")
 
-    return torch.stack(results)  # [N, unified_dim]
+    return torch.stack(results)
 
-
-# ─── Video extraction ─────────────────────────────────────────────────────────
 
 def extract_video_features(df: pd.DataFrame, split: str) -> torch.Tensor:
-    """Extract ResNet18 temporal features for all utterances."""
-    print(f"\n🎬 Extracting video features for [{split}]...")
-
+    print(f"\n[VIDEO] Extracting video features for [{split}]...")
     resnet = tvm.resnet18(weights=tvm.ResNet18_Weights.IMAGENET1K_V1)
     backbone = torch.nn.Sequential(*list(resnet.children())[:-1]).to(DEVICE)
     backbone.eval()
@@ -261,27 +235,19 @@ def extract_video_features(df: pd.DataFrame, split: str) -> torch.Tensor:
                 frames = dummy_frame
                 missing += 1
 
-            # Process N frames through ResNet
-            frames_gpu = frames.to(DEVICE)                        # [N, C, H, W]
-            feats = backbone(frames_gpu)                           # [N, 512, 1, 1]
-            feats = feats.view(cfg.VIDEO_FRAMES, 512)              # [N, 512]
-            pooled = feats.mean(dim=0, keepdim=True)               # [1, 512]
-            # Need 4D for backbone skip → use projector manually
-            ln = torch.nn.LayerNorm(512).to(DEVICE)
-            pooled_norm = ln(pooled.squeeze(0))                    # [512]
-            linear = torch.nn.Linear(512, cfg.UNIFIED_DIM).to(DEVICE)
-            # Use the projector that's already built
-            proj_in = pooled.unsqueeze(-1).unsqueeze(-1)           # [1, 512, 1, 1]
-            out = projector(proj_in)                               # [1, unified_dim]
+            frames_gpu = frames.to(DEVICE)
+            feats = backbone(frames_gpu)
+            feats = feats.view(cfg.VIDEO_FRAMES, 512)
+            pooled = feats.mean(dim=0, keepdim=True)
+            proj_in = pooled.unsqueeze(-1).unsqueeze(-1)
+            out = projector(proj_in)
             all_feats.append(out.squeeze(0).cpu())
 
     if missing > 0:
-        print(f"  ⚠  {missing} video files missing (zero-padded)")
+        print(f"  [WARN] {missing} video files missing (zero-padded)")
 
-    return torch.stack(all_feats)  # [N, unified_dim]
+    return torch.stack(all_feats)
 
-
-# ─── Main extraction pipeline ─────────────────────────────────────────────────
 
 def extract_split(split: str, modalities: list[str], dry_run: bool = False):
     print(f"\n{'='*60}")
@@ -296,49 +262,44 @@ def extract_split(split: str, modalities: list[str], dry_run: bool = False):
         print(f"  Shape: [{len(df)}, {cfg.UNIFIED_DIM}] per modality")
         return
 
-    # Labels
     label_path = cfg.get_label_path(split)
     if not label_path.exists():
         labels = torch.tensor(df["label_id"].values, dtype=torch.long)
         torch.save(labels, label_path)
-        print(f"  ✓ Saved labels: {label_path}")
+        print(f"  [OK] Saved labels: {label_path}")
 
-    # Metadata
     meta_path = cfg.get_metadata_path(split)
     if not meta_path.exists():
         meta = df[["Dialogue_ID", "Utterance_ID", "Emotion", "Utterance"]].to_dict("records")
         with open(meta_path, "wb") as f:
             pickle.dump(meta, f)
 
-    # Text
     if "text" in modalities:
         path = cfg.get_feature_path(split, "text")
         if not path.exists():
             feats = extract_text_features(df, split)
             torch.save(feats, path)
-            print(f"  ✓ Saved text features: {path} {feats.shape}")
+            print(f"  [OK] Saved text features: {path} {feats.shape}")
         else:
-            print(f"  ✓ Text features already cached: {path}")
+            print(f"  [OK] Text features already cached: {path}")
 
-    # Audio
     if "audio" in modalities:
         path = cfg.get_feature_path(split, "audio")
         if not path.exists():
             feats = extract_audio_features(df, split)
             torch.save(feats, path)
-            print(f"  ✓ Saved audio features: {path} {feats.shape}")
+            print(f"  [OK] Saved audio features: {path} {feats.shape}")
         else:
-            print(f"  ✓ Audio features already cached: {path}")
+            print(f"  [OK] Audio features already cached: {path}")
 
-    # Video
     if "video" in modalities:
         path = cfg.get_feature_path(split, "video")
         if not path.exists():
             feats = extract_video_features(df, split)
             torch.save(feats, path)
-            print(f"  ✓ Saved video features: {path} {feats.shape}")
+            print(f"  [OK] Saved video features: {path} {feats.shape}")
         else:
-            print(f"  ✓ Video features already cached: {path}")
+            print(f"  [OK] Video features already cached: {path}")
 
 
 def main():
@@ -358,15 +319,14 @@ def main():
     print(f"  Device:     {DEVICE}")
     print("=" * 60)
 
-    # Verify dataset exists
     if not cfg.TRAIN_CSV.exists() and not args.dry_run:
-        print("✗ Dataset not found! Run: python scripts/download_data.py first.")
+        print("[FAIL] Dataset not found! Run: python scripts/download_data.py first.")
         sys.exit(1)
 
     for split in args.splits:
         extract_split(split, args.modalities, dry_run=args.dry_run)
 
-    print("\n🎉 Feature extraction complete!")
+    print("\n[DONE] Feature extraction complete!")
     print(f"   Features saved to: {cfg.FEATURES_DIR}")
 
 

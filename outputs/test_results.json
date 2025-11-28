@@ -1,0 +1,17 @@
+{
+  "test_accuracy": 0.6383141762452107,
+  "test_weighted_f1": 0.6320546707146675,
+  "test_macro_f1": 0.46929389438838154,
+  "test_loss": 0.866628071380301,
+  "best_val_accuracy": 0.6140667267808837,
+  "best_val_f1": 0.6080331843797201,
+  "emotions": [
+    "neutral",
+    "surprise",
+    "fear",
+    "sadness",
+    "joy",
+    "disgust",
+    "anger"
+  ]
+}

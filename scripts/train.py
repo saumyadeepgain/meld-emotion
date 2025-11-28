@@ -28,12 +28,12 @@ if hasattr(sys.stdout, 'reconfigure'):
 if hasattr(sys.stderr, 'reconfigure'):
     sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
-import numpy as np
-import torch
-import torch.nn as nn
-import torch.optim as optim
-from torch.cuda.amp import GradScaler, autocast
-from torch.optim.lr_scheduler import CosineAnnealingLR, LinearLR, SequentialLR
+import numpy as np  # type: ignore
+import torch  # type: ignore
+import torch.nn as nn  # type: ignore
+import torch.optim as optim  # type: ignore
+from torch.cuda.amp import GradScaler, autocast  # type: ignore
+from torch.optim.lr_scheduler import CosineAnnealingLR, LinearLR, SequentialLR  # type: ignore
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 import config as cfg
@@ -82,6 +82,7 @@ def train_one_epoch(
     criterion: nn.Module,
     scaler: GradScaler,
     device: torch.device,
+    scheduler,
     grad_accum: int = cfg.GRADIENT_ACCUM,
     max_grad_norm: float = cfg.MAX_GRAD_NORM,
     smoke_test: bool = False,
@@ -116,6 +117,7 @@ def train_one_epoch(
             scaler.step(optimizer)
             scaler.update()
             optimizer.zero_grad()
+            scheduler.step()  # Step per gradient update, not per epoch
 
         correct, n, _, _ = compute_metrics(logits.detach(), labels)
         total_loss += loss.item() * grad_accum * n
@@ -223,9 +225,8 @@ def run_phase(
         t0 = time.time()
         train_metrics = train_one_epoch(
             model, train_loader, optimizer, criterion, scaler, device,
-            smoke_test=smoke_test
+            scheduler=scheduler, smoke_test=smoke_test
         )
-        scheduler.step()
 
         val_metrics = evaluate(model, dev_loader, criterion, device, smoke_test=smoke_test)
         elapsed = time.time() - t0

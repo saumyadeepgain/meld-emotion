@@ -27,18 +27,18 @@ if hasattr(sys.stdout, 'reconfigure'):
 if hasattr(sys.stderr, 'reconfigure'):
     sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
-import matplotlib.pyplot as plt
-import numpy as np
-import seaborn as sns
-import torch
-from sklearn.metrics import (
+import matplotlib.pyplot as plt  # type: ignore
+import numpy as np  # type: ignore
+import seaborn as sns  # type: ignore
+import torch  # type: ignore
+from sklearn.metrics import (  # type: ignore
     accuracy_score,
     classification_report,
     confusion_matrix,
     f1_score,
     precision_recall_fscore_support,
 )
-from torch.cuda.amp import autocast
+from torch.cuda.amp import autocast  # type: ignore
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 import config as cfg

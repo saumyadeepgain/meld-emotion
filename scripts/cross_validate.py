@@ -1,4 +1,4 @@
-"""
+﻿"""
 scripts/cross_validate.py
 K-Fold Cross-Validation for MELD Multimodal Emotion Recognition.
 
@@ -28,28 +28,28 @@ if hasattr(sys.stdout, 'reconfigure'):
 if hasattr(sys.stderr, 'reconfigure'):
     sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
-import matplotlib.pyplot as plt
-import numpy as np
-import seaborn as sns
-import torch
-import torch.nn as nn
-import torch.optim as optim
-from sklearn.metrics import (
+import matplotlib.pyplot as plt  # type: ignore
+import numpy as np  # type: ignore
+import seaborn as sns  # type: ignore
+import torch  # type: ignore
+import torch.nn as nn  # type: ignore
+import torch.optim as optim  # type: ignore
+from sklearn.metrics import (  # type: ignore
     accuracy_score,
     classification_report,
     confusion_matrix,
     f1_score,
     precision_recall_fscore_support,
 )
-from sklearn.model_selection import StratifiedKFold
-from torch.cuda.amp import GradScaler, autocast
-from torch.utils.data import DataLoader, Dataset, Subset
+from sklearn.model_selection import StratifiedKFold  # type: ignore
+from torch.cuda.amp import GradScaler, autocast  # type: ignore
+from torch.utils.data import DataLoader, Dataset, Subset  # type: ignore
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-import config as cfg
-from dataset import MELDDataset, get_class_weights
-from models import MultimodalFusionModel
-from scripts.train import SmoothedWeightedCrossEntropy
+import config as cfg  # type: ignore
+from dataset import MELDDataset, get_class_weights  # type: ignore
+from models import MultimodalFusionModel  # type: ignore
+from scripts.train import SmoothedWeightedCrossEntropy  # type: ignore
 
 
 def set_seed(seed: int = cfg.SEED):
@@ -300,3 +300,4 @@ if __name__ == "__main__":
     parser.add_argument("--epochs", type=int, default=5, help="Epochs per fold")
     args = parser.parse_args()
     run_cross_validation(n_splits=args.n_splits, epochs_per_fold=args.epochs)
+

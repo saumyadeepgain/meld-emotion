@@ -1,0 +1,86 @@
+{
+  "top1_accuracy": 0.6383141762452107,
+  "top2_accuracy": 0.8030651340996169,
+  "top3_accuracy": 0.8808429118773946,
+  "emotional_detection_accuracy": 0.7869731800766283,
+  "polarity_accuracy": 0.8050221565731167,
+  "threshold_data": [
+    {
+      "threshold": 0.35,
+      "accuracy": 0.6620123203285421,
+      "error_rate": 0.33798767967145793,
+      "coverage": 0.9329501915708812,
+      "retained_samples": 2435
+    },
+    {
+      "threshold": 0.39999999999999997,
+      "accuracy": 0.6764448336252189,
+      "error_rate": 0.3235551663747811,
+      "coverage": 0.8750957854406131,
+      "retained_samples": 2284
+    },
+    {
+      "threshold": 0.44999999999999996,
+      "accuracy": 0.6981220657276995,
+      "error_rate": 0.3018779342723005,
+      "coverage": 0.8160919540229885,
+      "retained_samples": 2130
+    },
+    {
+      "threshold": 0.49999999999999994,
+      "accuracy": 0.7178699436763953,
+      "error_rate": 0.28213005632360466,
+      "coverage": 0.7482758620689656,
+      "retained_samples": 1953
+    },
+    {
+      "threshold": 0.5499999999999999,
+      "accuracy": 0.742743312464428,
+      "error_rate": 0.25725668753557196,
+      "coverage": 0.6731800766283524,
+      "retained_samples": 1757
+    },
+    {
+      "threshold": 0.5999999999999999,
+      "accuracy": 0.7629255989911727,
+      "error_rate": 0.23707440100882726,
+      "coverage": 0.6076628352490422,
+      "retained_samples": 1586
+    },
+    {
+      "threshold": 0.6499999999999999,
+      "accuracy": 0.7890173410404624,
+      "error_rate": 0.2109826589595376,
+      "coverage": 0.5302681992337165,
+      "retained_samples": 1384
+    },
+    {
+      "threshold": 0.7,
+      "accuracy": 0.8058823529411765,
+      "error_rate": 0.1941176470588235,
+      "coverage": 0.4559386973180077,
+      "retained_samples": 1190
+    },
+    {
+      "threshold": 0.7499999999999999,
+      "accuracy": 0.8360975609756097,
+      "error_rate": 0.16390243902439028,
+      "coverage": 0.39272030651340994,
+      "retained_samples": 1025
+    },
+    {
+      "threshold": 0.7999999999999998,
+      "accuracy": 0.8578313253012049,
+      "error_rate": 0.14216867469879513,
+      "coverage": 0.31800766283524906,
+      "retained_samples": 830
+    },
+    {
+      "threshold": 0.8499999999999999,
+      "accuracy": 0.8745980707395499,
+      "error_rate": 0.12540192926045013,
+      "coverage": 0.23831417624521073,
+      "retained_samples": 622
+    }
+  ]
+}

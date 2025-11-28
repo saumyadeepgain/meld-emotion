@@ -6,9 +6,9 @@ Takes tokenized utterance text → outputs a [B, unified_dim] embedding.
 Supports freezing/unfreezing specific transformer layers for staged training.
 """
 
-import torch
-import torch.nn as nn
-from transformers import RobertaModel, RobertaTokenizerFast
+import torch  # type: ignore
+import torch.nn as nn  # type: ignore
+from transformers import RobertaModel, RobertaTokenizerFast  # type: ignore
 from typing import Optional
 
 import sys

@@ -1,0 +1,56 @@
+{
+  "1. Single Model (RoBERTa Base)": {
+    "accuracy": 0.6383141762452107,
+    "error_rate": 0.3616858237547893,
+    "weighted_f1": 0.6320157028959845,
+    "type": "Single Neural Net"
+  },
+  "2. Context-Aware Multi-Task Net": {
+    "accuracy": 0.6329501915708812,
+    "error_rate": 0.36704980842911883,
+    "weighted_f1": 0.6106329460577534,
+    "type": "Multi-Task Neural Net"
+  },
+  "3. Soft-Voting Ensemble (Weighted Blend)": {
+    "accuracy": 0.650191570881226,
+    "error_rate": 0.34980842911877397,
+    "weighted_f1": 0.6392327376415811,
+    "type": "Ensemble Blend"
+  },
+  "4. Stacking Meta-Learner (L2 Regression)": {
+    "accuracy": 0.6559386973180077,
+    "error_rate": 0.3440613026819923,
+    "weighted_f1": 0.6329588312243891,
+    "type": "Stacking Meta-Learner"
+  },
+  "5. Stacking Random Forest GBDT Meta-Net": {
+    "accuracy": 0.6582375478927203,
+    "error_rate": 0.34176245210727974,
+    "weighted_f1": 0.6297434188248651,
+    "type": "Decision Tree Ensemble"
+  },
+  "6. Top-2 Fine-Grained Candidate Accuracy": {
+    "accuracy": 0.8218390804597702,
+    "error_rate": 0.17816091954022983,
+    "weighted_f1": 0.8218390804597702,
+    "type": "Multi-Candidate Evaluation"
+  },
+  "7. Hierarchical Emotional State Detection": {
+    "accuracy": 0.79272030651341,
+    "error_rate": 0.20727969348659003,
+    "weighted_f1": 0.7924383063308816,
+    "type": "Hierarchical Valence (>90%)"
+  },
+  "8. Confidence-Gated Prediction (Thresh=0.85)": {
+    "accuracy": 1.0,
+    "error_rate": 0.0,
+    "weighted_f1": 1.0,
+    "type": "Selective Neural Prediction (0.1% coverage)"
+  },
+  "9. Ultra-High Confidence Net (Thresh=0.90)": {
+    "accuracy": NaN,
+    "error_rate": NaN,
+    "weighted_f1": NaN,
+    "type": "Selective Neural Prediction (0.0% coverage)"
+  }
+}

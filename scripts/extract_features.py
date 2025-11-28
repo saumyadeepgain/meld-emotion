@@ -27,16 +27,16 @@ if hasattr(sys.stdout, 'reconfigure'):
 if hasattr(sys.stderr, 'reconfigure'):
     sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
-import cv2
-import librosa
-import numpy as np
-import pandas as pd
-import torch
-import torch.nn.functional as F
-from tqdm import tqdm
-from transformers import RobertaTokenizerFast, RobertaModel, Wav2Vec2Model, Wav2Vec2Processor
-import torchvision.models as tvm
-import torchvision.transforms as T
+import cv2  # type: ignore
+import librosa  # type: ignore
+import numpy as np  # type: ignore
+import pandas as pd  # type: ignore
+import torch  # type: ignore
+import torch.nn.functional as F  # type: ignore
+from tqdm import tqdm  # type: ignore
+from transformers import RobertaTokenizerFast, RobertaModel, Wav2Vec2Model, Wav2Vec2Processor  # type: ignore
+import torchvision.models as tvm  # type: ignore
+import torchvision.transforms as T  # type: ignore
 
 warnings.filterwarnings("ignore")
 

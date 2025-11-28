@@ -7,10 +7,10 @@ Uses 5 sampled frames per utterance, extracts per-frame features, then mean-pool
 Face detection via MediaPipe to crop to facial region (falls back to full frame).
 """
 
-import torch
-import torch.nn as nn
-import torchvision.models as tvm
-import torchvision.transforms as T
+import torch  # type: ignore
+import torch.nn as nn  # type: ignore
+import torchvision.models as tvm  # type: ignore
+import torchvision.transforms as T  # type: ignore
 
 import sys
 from pathlib import Path

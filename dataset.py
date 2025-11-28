@@ -11,10 +11,10 @@ Missing video features (e.g., no face detected) are zero-padded.
 """
 
 import pickle
-import torch
-from torch.utils.data import Dataset, DataLoader
-import pandas as pd
-import numpy as np
+import torch  # type: ignore
+from torch.utils.data import Dataset, DataLoader  # type: ignore
+import pandas as pd  # type: ignore
+import numpy as np  # type: ignore
 from pathlib import Path
 from typing import Optional
 

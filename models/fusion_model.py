@@ -11,9 +11,9 @@ Cross-modal attention: each modality attends to the other two (bidirectional).
 Gated fusion: learnable sigmoid gates weight each modality's contribution.
 """
 
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
+import torch  # type: ignore
+import torch.nn as nn  # type: ignore
+import torch.nn.functional as F  # type: ignore
 from typing import Optional
 
 import sys

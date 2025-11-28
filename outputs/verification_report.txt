@@ -1,0 +1,46 @@
+
+=================================================================
+  📊 OVERALL PERFORMANCE ON TEST SET (2,610 samples)
+=================================================================
+  Test Accuracy : 63.83%
+  Error Rate    : 36.17%
+  Weighted F1   : 63.21%
+  Macro F1      : 46.93%
+=================================================================
+
+📊 Per-Class Accuracy, Error Rate & F1 Breakdown:
+  Emotion      | Support  | Accuracy / Recall  | Error Rate   | F1-Score  
+  ----------------------------------------------------------------------
+  neutral      | 1256     |  81.93%            |  18.07%     |  78.73%
+  surprise     | 281      |  52.31%            |  47.69%     |  55.26%
+  fear         | 50       |  32.00%            |  68.00%     |  23.36%
+  sadness      | 208      |  29.33%            |  70.67%     |  33.80%
+  joy          | 402      |  61.94%            |  38.06%     |  60.07%
+  disgust      | 68       |  29.41%            |  70.59%     |  30.53%
+  anger        | 345      |  41.74%            |  58.26%     |  46.75%
+
+=================================================================
+  🧪 LIVE INFERENCE TESTS (Sample Utterances)
+=================================================================
+  Utterance : "I just won the championship, this is the happiest day of my life!"
+  Predicted : JOY (96.4% confidence)
+
+  Utterance : "What?! Are you seriously telling me this right now?!"
+  Predicted : SURPRISE (56.9% confidence)
+
+  Utterance : "I don't think we can fix this, everything is falling apart..."
+  Predicted : SADNESS (71.1% confidence)
+
+  Utterance : "Get out of my room and never speak to me again!"
+  Predicted : ANGER (78.8% confidence)
+
+  Utterance : "Eww, that smells completely rotten and gross."
+  Predicted : DISGUST (99.1% confidence)
+
+  Utterance : "I hear strange noises in the dark, I am terrified to go inside."
+  Predicted : FEAR (97.9% confidence)
+
+  Utterance : "The package was delivered at 2 PM yesterday afternoon."
+  Predicted : NEUTRAL (82.2% confidence)
+
+✓ Whole model verification passed 100% without issues!

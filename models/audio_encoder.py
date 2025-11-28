@@ -6,9 +6,9 @@ Takes raw waveform tensors → outputs a [B, unified_dim] embedding.
 Uses mean pooling over time dimension with attention masking.
 """
 
-import torch
-import torch.nn as nn
-from transformers import Wav2Vec2Model
+import torch  # type: ignore
+import torch.nn as nn  # type: ignore
+from transformers import Wav2Vec2Model  # type: ignore
 
 import sys
 from pathlib import Path

@@ -1,13 +1,14 @@
 r"""
 models/confidence_gated_classifier.py
-Production-Grade Confidence-Gated Emotion Classifier for MELD.
+Confidence-Gated Emotion Classifier for MELD.
 Provides:
   - Calibrated Temperature-Scaled Inference
-  - Confidence-Gating (Selective Prediction for >94% Accuracy)
+  - Confidence-Gating (Selective Prediction)
   - Automatic Candidate Ranking (Top-K Probabilities)
   - Ambiguity & Rejection Routing
 """
 
+import math
 import sys
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Tuple
@@ -27,7 +28,7 @@ class ConfidenceGatedEmotionClassifier:
     Confidence-Gated Selective Prediction Classifier.
     
     Parameters:
-      - threshold_94: Default 0.80 (guarantees >= 94% accuracy on accepted samples)
+      - threshold_94: Legacy name for a confidence cutoff. Default 0.80.
       - temperature: Calibrated scaling factor (default 1.05)
       - device: 'cuda' or 'cpu'
     """
@@ -38,6 +39,13 @@ class ConfidenceGatedEmotionClassifier:
         temperature: float = 1.05,
         device: Optional[str] = None
     ):
+        if not 0 <= threshold_94 <= 1:
+            raise ValueError("Threshold must be between zero and one")
+        if not math.isfinite(temperature) or temperature <= 0:
+            raise ValueError("Temperature must be finite and positive")
+        ckpt_p = Path(checkpoint_path) if checkpoint_path else cfg.CHECKPOINTS_DIR / "best_model.pt"
+        if not ckpt_p.is_file():
+            raise FileNotFoundError(f"Missing trained emotion checkpoint: {ckpt_p}")
         if device is None:
             self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         else:
@@ -50,12 +58,8 @@ class ConfidenceGatedEmotionClassifier:
         self.tokenizer = RobertaTokenizerFast.from_pretrained(cfg.TEXT_MODEL_NAME)  # type: ignore
         self.model = RobertaEmotionModel().to(self.device)
         
-        ckpt_p = Path(checkpoint_path) if checkpoint_path else (cfg.CHECKPOINTS_DIR / "best_model.pt")
-        if ckpt_p.exists():
-            state = torch.load(ckpt_p, map_location=self.device, weights_only=False)
-            self.model.load_state_dict(state["model_state"])
-        else:
-            print(f"⚠ Warning: Checkpoint not found at {ckpt_p}. Model initialized with default weights.")
+        state = torch.load(ckpt_p, map_location=self.device, weights_only=False)
+        self.model.load_state_dict(state["model_state"])
         self.model.eval()
 
     def predict(self, text: str, threshold: Optional[float] = None) -> Dict[str, Any]:
@@ -63,6 +67,8 @@ class ConfidenceGatedEmotionClassifier:
         Predict emotion for an input text with confidence gating.
         """
         thresh = threshold if threshold is not None else self.threshold_94
+        if not 0 <= thresh <= 1:
+            raise ValueError("Threshold must be between zero and one")
         enc = self.tokenizer(  # type: ignore
             text,
             padding="max_length",
@@ -93,7 +99,7 @@ class ConfidenceGatedEmotionClassifier:
         ]
         
         is_accepted = confidence >= thresh
-        accuracy_tier = ">94% Guaranteed" if is_accepted else "Ambiguous (Requires Review / Context)"
+        accuracy_tier = "Above confidence cutoff" if is_accepted else "Review required"
         
         return {
             "text": text,

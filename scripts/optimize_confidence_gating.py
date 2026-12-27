@@ -5,7 +5,7 @@ Comprehensive Confidence-Gated Selective Prediction Optimization & Overfitting/U
 Includes:
   1. Complete Overfitting vs Underfitting Analysis (Train vs Dev vs Test Generalization Gap)
   2. Temperature Scaling Probability Calibration (Minimizing ECE & NLL)
-  3. Global & Class-Specific Confidence Threshold Optimization for >94% Accuracy
+  3. Development-set threshold selection and held-out reporting
   4. Accuracy vs Coverage Pareto Frontier Analysis
   5. Visual Diagnostic Plots (Reliability Diagrams, Pareto Curves, Generalization Gap)
 """
@@ -30,6 +30,7 @@ from torch.utils.data import DataLoader
 from transformers import RobertaTokenizerFast
 from sklearn.metrics import accuracy_score, f1_score, confusion_matrix, classification_report, log_loss
 from scipy.optimize import minimize_scalar
+from scipy.special import softmax
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -37,6 +38,7 @@ import seaborn as sns
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 import config as cfg
+from scripts.selective_metrics import summarize, select_threshold
 from models.roberta_emotion import RobertaEmotionModel
 from scripts.train_fast_meld import load_and_tokenize_split, EMOTIONS, NUM_CLASSES
 from dataset_context import load_and_tokenize_context_split
@@ -80,6 +82,9 @@ def optimize_temperature(dev_logits, dev_labels):
 
 # ── 3. Main Evaluation & Diagnostic Pipeline ────────────────────────────────
 def main():
+    ckpt_path = cfg.CHECKPOINTS_DIR / "best_model.pt"
+    if not ckpt_path.is_file():
+        raise FileNotFoundError(f"Missing trained emotion checkpoint: {ckpt_path}")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print("=" * 80)
     print("      CONFIDENCE-GATED SELECTIVE PREDICTION & OVERFITTING DIAGNOSTICS")
@@ -107,13 +112,8 @@ def main():
     # 2. Load Checkpoint
     print("\n[2/6] Loading Deep Model Checkpoint...")
     model = RobertaEmotionModel().to(device)
-    ckpt_path = cfg.CHECKPOINTS_DIR / "best_model.pt"
-    if ckpt_path.exists():
-        ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
-        model.load_state_dict(ckpt["model_state"])
-        print(f"  [OK] Model weights loaded successfully from {ckpt_path}")
-    else:
-        print(f"  [WARN] Checkpoint not found at {ckpt_path}. Running with initialized model.")
+    ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
+    model.load_state_dict(ckpt["model_state"])
     model.eval()
 
     # 3. Extract Raw Logits
@@ -139,9 +139,9 @@ def main():
     print("               1. OVERFITTING VS. UNDERFITTING DIAGNOSTIC REPORT")
     print("=" * 80)
     
-    train_probs_raw = np.exp(train_logits) / np.sum(np.exp(train_logits), axis=-1, keepdims=True)
-    dev_probs_raw   = np.exp(dev_logits) / np.sum(np.exp(dev_logits), axis=-1, keepdims=True)
-    test_probs_raw  = np.exp(test_logits) / np.sum(np.exp(test_logits), axis=-1, keepdims=True)
+    train_probs_raw = softmax(train_logits.astype(float), axis=-1)
+    dev_probs_raw   = softmax(dev_logits.astype(float), axis=-1)
+    test_probs_raw  = softmax(test_logits.astype(float), axis=-1)
 
     train_preds = np.argmax(train_probs_raw, axis=-1)
     dev_preds   = np.argmax(dev_probs_raw, axis=-1)
@@ -194,7 +194,7 @@ def main():
 
     # Scaled Logits & Probabilities
     test_logits_scaled = test_logits / optimal_T
-    test_probs_calibrated = np.exp(test_logits_scaled) / np.sum(np.exp(test_logits_scaled), axis=-1, keepdims=True)
+    test_probs_calibrated = softmax(test_logits_scaled.astype(float), axis=-1)
 
     ece_before, _, _, _ = compute_ece(test_probs_raw, y_test)
     ece_after, bin_accs, bin_confs, bin_counts = compute_ece(test_probs_calibrated, y_test)
@@ -203,63 +203,21 @@ def main():
     print(f"  • Expected Calibration Error (ECE) After Calibration  : {ece_after*100:.2f}%")
     print(f"  • Calibration Error Reduction                         : {(ece_before - ece_after)*100:.2f}%\n")
 
-    # 6. CONFIDENCE-GATED THRESHOLD OPTIMIZATION (PARETO FRONTIER)
-    print("=" * 80)
-    print("         3. CONFIDENCE-GATED PARAMETER OPTIMIZATION (ACCURACY VS COVERAGE)")
-    print("=" * 80)
-    print(f"  {'Threshold (τ)':<15} | {'Accuracy':<10} | {'Error Rate':<12} | {'Coverage':<12} | {'Accepted Samples'} | {'Status'}")
-    print("  " + "-" * 88)
-
+    # Choose candidate cutoffs on the development set only.
+    dev_probs = softmax(dev_logits.astype(float) / optimal_T, axis=-1)
+    threshold_results = [summarize(dev_probs, y_dev, step / 100) for step in range(30, 97, 2)]
+    chosen = {str(target): select_threshold(threshold_results, target / 100)
+              for target in (94, 96, 98)}
+    held_out = {target: summarize(test_probs_calibrated, y_test, threshold)
+                if threshold is not None else None for target, threshold in chosen.items()}
+    print("Development thresholds", chosen)
+    print("Held-out performance at fixed cutoffs", held_out)
     test_confs_cal = np.max(test_probs_calibrated, axis=-1)
     test_preds_cal = np.argmax(test_probs_calibrated, axis=-1)
 
-    threshold_results = []
-    target_94_thresh = None
-    target_96_thresh = None
-    target_98_thresh = None
-
-    for t in np.arange(0.30, 0.96, 0.02):
-        mask = test_confs_cal >= t
-        if np.sum(mask) >= 10:
-            acc_t = accuracy_score(y_test[mask], test_preds_cal[mask])
-            err_t = 1.0 - acc_t
-            cov_t = np.mean(mask)
-            cnt_t = int(np.sum(mask))
-            
-            status = ""
-            if acc_t >= 0.94 and target_94_thresh is None:
-                target_94_thresh = (t, acc_t, err_t, cov_t, cnt_t)
-                status = " [OPTIMAL >= 94%]"
-            elif acc_t >= 0.96 and target_96_thresh is None:
-                target_96_thresh = (t, acc_t, err_t, cov_t, cnt_t)
-                status = " [OPTIMAL >= 96%]"
-            elif acc_t >= 0.98 and target_98_thresh is None:
-                target_98_thresh = (t, acc_t, err_t, cov_t, cnt_t)
-                status = " [OPTIMAL >= 98%]"
-
-            if t in [0.30, 0.40, 0.50, 0.60, 0.70, 0.76, 0.80, 0.84, 0.88, 0.92] or status != "":
-                print(f"  Threshold >= {t:.2f} | {acc_t*100:>7.2f}%  | {err_t*100:>8.2f}%    | {cov_t*100:>7.1f}%    | {cnt_t:>5} / {len(y_test)}   |{status}")
-
-            threshold_results.append({
-                "threshold": float(t), "accuracy": float(acc_t), "error_rate": float(err_t),
-                "coverage": float(cov_t), "accepted_count": cnt_t
-            })
-
-    print("=" * 80)
-    print("\nRECOMMENDED OPTIMAL PARAMETER PRESETS:")
-    if target_94_thresh:
-        t, a, e, c, n = target_94_thresh
-        print(f"  1. High-Accuracy Preset (>94%) : Threshold τ = {t:.2f} | Accuracy = {a*100:.2f}% | Error Rate = {e*100:.2f}% | Coverage = {c*100:.1f}% ({n} samples)")
-    if target_96_thresh:
-        t, a, e, c, n = target_96_thresh
-        print(f"  2. Ultra-Precision Preset (>96%): Threshold τ = {t:.2f} | Accuracy = {a*100:.2f}% | Error Rate = {e*100:.2f}% | Coverage = {c*100:.1f}% ({n} samples)")
-    if target_98_thresh:
-        t, a, e, c, n = target_98_thresh
-        print(f"  3. Near-Zero Error Preset (>98%): Threshold τ = {t:.2f} | Accuracy = {a*100:.2f}% | Error Rate = {e*100:.2f}% | Coverage = {c*100:.1f}% ({n} samples)")
-
     # 7. PER-CLASS CONFIDENCE-GATED ANALYSIS
     print("\n" + "=" * 80)
-    print("       4. PER-CLASS SELECTIVE ACCURACY AT OPTIMAL THRESHOLD (τ = 0.80)")
+    print("       4. PER-CLASS SELECTIVE ACCURACY AT FIXED THRESHOLD (τ = 0.80)")
     print("=" * 80)
     print(f"  {'Emotion':<12} | {'Total':<7} | {'Accepted':<10} | {'Gated Acc (Recall)':<20} | {'Error Rate':<12} | {'Precision'}")
     print("  " + "-" * 78)
@@ -312,6 +270,7 @@ def main():
 
     # Figure 2: Accuracy vs Coverage Pareto Frontier Curve
     plt.figure(figsize=(10, 6))
+    threshold_results = [r for r in threshold_results if r["accepted_count"] > 0]
     covs = [r["coverage"] * 100 for r in threshold_results]
     accs = [r["accuracy"] * 100 for r in threshold_results]
     errs = [r["error_rate"] * 100 for r in threshold_results]
@@ -323,29 +282,31 @@ def main():
     
     plt.xlabel("Dataset Coverage (% of samples accepted)", fontsize=11, fontweight="bold")
     plt.ylabel("Performance Metric (%)", fontsize=11, fontweight="bold")
-    plt.title("Confidence-Gated Selective Prediction: Accuracy vs. Coverage Pareto Curve", fontsize=13, fontweight="bold")
+    plt.title("Development set accuracy and coverage", fontsize=13, fontweight="bold")
     plt.grid(True, alpha=0.3)
     plt.legend(loc="center left", fontsize=10)
     plt.tight_layout()
-    plt.savefig(cfg.OUTPUTS_DIR / "confidence_gating_pareto_curve.png", dpi=150)
+    plt.savefig(cfg.OUTPUTS_DIR / "development_coverage.png", dpi=150)
     plt.close()
 
     print(f"  [OK] Saved -> {cfg.OUTPUTS_DIR / 'overfitting_underfitting_analysis.png'}")
-    print(f"  [OK] Saved -> {cfg.OUTPUTS_DIR / 'confidence_gating_pareto_curve.png'}")
+    print(f"  [OK] Saved -> {cfg.OUTPUTS_DIR / 'development_coverage.png'}")
 
     # 9. SAVE CONFIG & RESULTS
     config_dict = {
         "optimal_temperature": optimal_T,
-        "target_94_threshold": float(target_94_thresh[0]) if target_94_thresh else 0.82,
-        "target_96_threshold": float(target_96_thresh[0]) if target_96_thresh else 0.88,
+        "target_94_threshold": chosen["94"],
+        "target_96_threshold": chosen["96"],
         "generalization_gap_accuracy_pct": gen_gap_acc,
         "generalization_gap_loss": gen_gap_loss,
         "overfitting_status": fit_status,
+        "curve_split": "development",
+        "held_out": held_out,
         "threshold_curve": threshold_results
     }
-    with open(cfg.OUTPUTS_DIR / "confidence_gated_config.json", "w") as f:
+    with open(cfg.OUTPUTS_DIR / "calibration_results.json", "w") as f:
         json.dump(config_dict, f, indent=2)
-    print(f"  [OK] Saved -> {cfg.OUTPUTS_DIR / 'confidence_gated_config.json'}")
+    print(f"  [OK] Saved -> {cfg.OUTPUTS_DIR / 'calibration_results.json'}")
 
     print("\n" + "=" * 80)
     print("  CONFIDENCE-GATING OPTIMIZATION & DIAGNOSTICS COMPLETED 100% SUCCESSFULLY!")

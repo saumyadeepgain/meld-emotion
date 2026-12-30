@@ -10,7 +10,10 @@ def summarize(probabilities, labels, threshold):
         raise ValueError("Pass one label per row of nonempty class probabilities")
     if not 0 <= threshold <= 1 or not np.isfinite(probs).all() or np.any(probs < 0):
         raise ValueError("Invalid threshold or probability")
-    if not np.allclose(probs.sum(axis=1), 1, atol=1e-5):
+    if (truth.dtype.kind not in "iu" or np.any(truth < 0)
+            or np.any(truth >= probs.shape[1])):
+        raise ValueError("Labels must be integer class indices within the probability columns")
+    if np.any(probs > 1) or not np.allclose(probs.sum(axis=1), 1, atol=1e-5, rtol=0):
         raise ValueError("Class probabilities must sum to one")
     accepted = probs.max(axis=1) >= threshold
     count = int(accepted.sum())
@@ -30,6 +33,10 @@ def summarize(probabilities, labels, threshold):
 
 def select_threshold(curve, target, min_count=10):
     """Prefer maximum coverage among development points meeting the target."""
+    if not np.isfinite(target) or not 0 <= target <= 1:
+        raise ValueError("Target accuracy must be between zero and one")
+    if isinstance(min_count, bool) or not isinstance(min_count, (int, np.integer)) or min_count < 1:
+        raise ValueError("Minimum accepted count must be a positive integer")
     valid = [
         p
         for p in curve

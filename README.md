@@ -45,3 +45,7 @@ The [inference wrapper](models/confidence_gated_classifier.py) requires trained 
 | Which labels get confused? | [Detailed analysis](outputs/detailed_accuracy_analysis.json) |
 
 The scores above refer to the recorded text experiment. The multimodal architecture is a separate path. Labels describe annotated dialogue and give limited information about a person’s actual emotional state.
+
+## Offline visual evaluation evidence
+
+[Open the static evidence companion](docs/evaluation-evidence.html) locally in a browser. It presents the recorded exploratory test-label accuracy/coverage sweep and explicitly separates it from future calibrated performance. No utterances, model weights or user input are included. `python -m unittest -v test_selective_contract` runs the additional synthetic parameter and class-index contract tests without a model checkpoint.

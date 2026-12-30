@@ -35,6 +35,9 @@ Training writes `checkpoints/best_model.pt`. The revised calibration script fits
 
 The [inference wrapper](models/confidence_gated_classifier.py) requires trained weights. A confidence cutoff determines which predictions to review. Confidence and observed accuracy are separate quantities.
 
+
+**Checkpoint safety:** these scripts and the inference wrapper load PyTorch checkpoints with `weights_only=False` in the existing native checkpoint-loading path. Such files can execute code when deserialized. Use only checkpoints you generated locally in a trusted environment and control; do not use downloaded, user-uploaded or otherwise unverified checkpoint files. Do not expose this loader to public checkpoint upload or inference services.
+
 ## Related experiments
 
 | Question | Implementation |

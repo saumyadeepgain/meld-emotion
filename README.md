@@ -35,6 +35,9 @@ Training writes `checkpoints/best_model.pt`. The revised calibration script fits
 
 The [inference wrapper](models/confidence_gated_classifier.py) requires trained weights. A confidence cutoff determines which predictions to review. Confidence and observed accuracy are separate quantities.
 
+
+**Checkpoint safety:** these scripts and the inference wrapper load PyTorch checkpoints with `weights_only=False` in the existing native checkpoint-loading path. Such files can execute code when deserialized. Use only checkpoints you generated locally in a trusted environment and control; do not use downloaded, user-uploaded or otherwise unverified checkpoint files. Do not expose this loader to public checkpoint upload or inference services.
+
 ## Related experiments
 
 | Question | Implementation |
@@ -45,3 +48,7 @@ The [inference wrapper](models/confidence_gated_classifier.py) requires trained 
 | Which labels get confused? | [Detailed analysis](outputs/detailed_accuracy_analysis.json) |
 
 The scores above refer to the recorded text experiment. The multimodal architecture is a separate path. Labels describe annotated dialogue and give limited information about a person’s actual emotional state.
+
+## Offline visual evaluation evidence
+
+[Open the static evidence companion](docs/evaluation-evidence.html) locally in a browser. It presents the recorded exploratory test-label accuracy/coverage sweep and explicitly separates it from future calibrated performance. No utterances, model weights or user input are included. `python -m unittest -v test_selective_contract` runs the additional synthetic parameter and class-index contract tests without a model checkpoint.
